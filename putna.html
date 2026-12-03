@@ -1479,16 +1479,27 @@ const eqL=(c,e)=>ftOf(c,e)==='petrol'?(e.liters||0)*petrolRatio(c):(e.liters||0)
 const tripNorm=(car,e)=>(e.km||0)*normRate(car,e.road||'mixed',e.date)/100;
 
 const fKey=e=>(e.date||'')+' '+(e.time||'')+' '+String(e.km??0).padStart(9,'0');
-function fullToFull(list){
-  const by={};for(const e of list)if(e.t==='fuel'&&!e.del)(by[e.carId]=by[e.carId]||[]).push(e);
+/* „от пълен до пълен“. per={from,to}: при цял месец краят на месеца е последното зареждане между 28-о число и 3-то на следващия
+   месец (то е и началото на следващия месец); без такова – старото правило (първото в периода → първото след периода). */
+let FFP=null;
+const addD=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return isoD(x)};
+function ffWin(ym){const [y,m]=ym.split('-').map(Number),pm=m===1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,'0')}`;return[pm+'-28',ym+'-03']}
+function fullToFull(list,per){
+  const cids=new Set();for(const e of list)if(e.carId&&!e.del&&(e.t==='fuel'||per))cids.add(e.carId);
   let L=0,km=0,n=0,prov=false;
-  for(const[cid,fs]of Object.entries(by)){const car=S.cars[cid];fs.sort((a,b)=>fKey(a).localeCompare(fKey(b)));
-    const first=fs[0],last=fs[fs.length-1];
-    /* затварящото зареждане – първото след последното в периода (в началото на следващия месец) */
-    const close=byCar(cid).filter(e=>e.t==='fuel'&&!e.del&&fKey(e)>fKey(last)).sort((a,b)=>fKey(a).localeCompare(fKey(b)))[0];
-    const end=close||last,inner=fs.slice(1).concat(close?[close]:[]);
+  const mStart=per&&per.from&&per.from.slice(8)==='01',mEnd=per&&per.to&&per.to===monthEnd(per.to.slice(0,7));
+  for(const cid of cids){const car=S.cars[cid];
+    const all=byCar(cid).filter(e=>e.t==='fuel'&&!e.del).sort((a,b)=>fKey(a).localeCompare(fKey(b)));
+    let fs=per?all.filter(e=>e.date>=per.from&&e.date<=per.to):list.filter(e=>e.t==='fuel'&&!e.del&&e.carId===cid).sort((a,b)=>fKey(a).localeCompare(fKey(b)));
+    let first=null,end=null,closed=false;
+    if(mStart){const [a,b]=ffWin(per.from.slice(0,7));const w=all.filter(e=>e.date>=a&&e.date<=b);if(w.length)first=w[w.length-1]}
+    if(!first)first=fs[0];
+    if(mEnd){const nx=addD(per.to,1).slice(0,7),[a,b]=ffWin(nx);const w=all.filter(e=>e.date>=a&&e.date<=b);if(w.length){end=w[w.length-1];closed=true}}
+    if(!end&&fs.length){const last=fs[fs.length-1],close=all.find(e=>fKey(e)>fKey(last));end=close||last;closed=!!close}
+    if(!first||!end||fKey(end)<=fKey(first))continue;
+    const inner=all.filter(e=>fKey(e)>fKey(first)&&fKey(e)<=fKey(end));
     const d=(+end.km||0)-(+first.km||0),l=inner.reduce((t,e)=>t+eqL(car,e),0);
-    if(d>0&&l>0){L+=l;km+=d;n++;if(!close)prov=true}}
+    if(d>0&&l>0){L+=l;km+=d;n++;if(!closed)prov=true}}
   return{L,km,n,prov}}
 function agg(list){
   const r={km:0,fuelL:0,fuelCost:0,normL:0,service:0,other:0,trips:0,fuels:0,gasL:0,petrolL:0,bi:false,types:{}};
@@ -1499,7 +1510,7 @@ function agg(list){
     else if(e.t==='expense'){r.other+=e.sum||0}}
   r.avgPrice=r.fuelL?r.fuelCost/r.fuelL:null;
   /* фактически разход „от пълен до пълен“: винаги се пълни до горе, а в началото на следващия месец задължително */
-  {const ft=fullToFull(list);r.ffL=ft.L;r.ffKm=ft.km;r.ffProv=ft.prov;r.ffCars=ft.n;
+  {const ft=fullToFull(list,FFP);r.ffL=ft.L;r.ffKm=ft.km;r.ffProv=ft.prov;r.ffCars=ft.n;
    r.actual=ft.km>0&&ft.L>0?ft.L/ft.km*100:null;}
   r.normRate=r.km?r.normL/r.km*100:null;
   r.econ=r.actual!=null&&r.km?r.normL-r.actual*r.km/100:null;
@@ -1811,7 +1822,7 @@ function applyLux(){const u=meId&&me(),drv=!!u&&u.role==='driver',h=document.doc
   h.classList.toggle('lux',drv||isMgr()||(luxOn()&&(!meId||isAdmin())));h.classList.toggle('navy',drv);
   try{localStorage.setItem('pk_navy',drv?'1':'0');if(u&&u.role==='manager')localStorage.setItem('pk_lux','1')}catch(e){}}
 try{applyLux()}catch(e){}
-function render(){applyLux();
+function render(){FFP=null;applyLux();
   clearMemo();if(!db)return;
   if(!VER_OK)return;
   if(!S.loaded.has('users')&&!Object.keys(S.users).length)return;
@@ -2154,11 +2165,11 @@ function tankCard(c){const tk=tank(c);if(tk==null)return '';const cap=+c.tankCap
   return `<div class="card"><div class="card-h"><h3>Резервоар</h3></div><div class="tgc"><div class="tg"><svg viewBox="0 0 150 84" aria-hidden="true"><defs><linearGradient id="tgGrad" x1="0" x2="1"><stop offset="0" stop-color="#E0342F"/><stop offset=".35" stop-color="#F08A18"/><stop offset=".7" stop-color="#34C173"/><stop offset="1" stop-color="#1FA35A"/></linearGradient></defs><path class="trk" d="M15 75a60 60 0 0 1 120 0"/><path class="val" d="M15 75a60 60 0 0 1 120 0" style="stroke-dashoffset:${(188.5*(1-p)).toFixed(1)}"/><g class="ndl" style="transform:rotate(${(-90+180*p).toFixed(1)}deg)"><line x1="75" y1="75" x2="75" y2="28"/><circle cx="75" cy="75" r="6"/></g></svg></div>
     <div class="tgt"><b>${fnum(tk,1)} л</b><span>${p<.15?'<span class="lo">Малко гориво</span> · ':''}от ${fint(c.tankCap)} л${isBi(c)?' · '+gasName(c).toLowerCase():''}</span><span style="display:block;font-size:12px">${(()=>{const t=tankInfo(c);return t&&t.since?`пълен на ${fds(t.since)} · ${fint(t.km)} км по ${t.by==='real'?'разхода':'норма'} ${fnum(t.rate,1)} л/100`:'изчислено по норма'})()}</span></div></div></div>`}
 function secOverview(c,m){
-  const ym=today().slice(0,7),a=agg(entries().filter(e=>e.carId===c.id&&e.date?.startsWith(ym)));
+  const ym=today().slice(0,7);FFP={from:ym+'-01',to:monthEnd(ym)};const a=agg(entries().filter(e=>e.carId===c.id&&e.date?.startsWith(ym)));
   const n=c.norms||{},sf=seasonFactor(c,today());
   return `<div class="info"><div><span>Марка / Модел</span><b>${esc(carName(c))}</b></div><div><span>Рег. номер</span><b>${esc(regText(c.reg))}</b></div><div><span>Година</span><b>${esc(c.year||'—')}</b></div><div><span>Гориво</span><b>${esc(c.fuel||'—')}</b></div><div><span>VIN номер</span><b style="font-family:ui-monospace,Menlo,monospace;font-size:14px;word-break:break-all">${esc(c.vin||'—')}</b></div><div><span>Размер на гумите</span><b>${esc(c.tyreSize||'—')}</b></div><div><span>Масло</span><b>${esc(c.oilType||'—')}</b></div><div><span>Пробег</span><b>${fint(c.odo)} км</b></div><div><span>Отдел</span><b>${esc(dname(c.dept))}</b></div><div><span>${drvIds(c).length>1?'Шофьори':'Постоянен шофьор'}</span><b>${drvIds(c).length?drvIds(c).map(x=>esc(uname(x))).join('<br>'):'—'}</b></div></div>
   ${svcBooks(c).map(bookCard).join('')}${tankCard(c)}<div class="sec"><h3>Задачи и известия</h3>${alertList(carAlerts(c),true)}</div>
-  <div class="sec"><h3>${monthLabel(ym)}</h3>${kvBlock(a)}<p class="small muted">Фактическият разход се смята „от пълен до пълен“: литрите от зарежданията след първото в месеца до първото в следващия месец, делено на километрите между тях.</p></div>
+  <div class="sec"><h3>${monthLabel(ym)}</h3>${kvBlock(a)}<p class="small muted">Фактическият разход се смята „от пълен до пълен“: от зареждането в края на миналия месец (28-о – 3-то число) до зареждането в края на този месец (28-о – 3-то число на следващия), делено на километрите между тях.</p></div>
   <div class="sec"><div class="sec-head"><h3>Норми за разход</h3>${m&&mp('cars')?`<button class="linkbtn" data-act="editCar" data-car="${c.id}">Промени</button>`:''}</div>
   <div class="kv"><div><span>Градско</span><b>${fnum(+n.city||null,1)}</b></div><div><span>Извънградско</span><b>${fnum(+n.highway||null,1)}</b></div><div><span>Смесено</span><b>${fnum(+n.mixed||null,1)}</b></div><div><span>Сезонен коефициент днес</span><b>×${sf.toFixed(2)}</b></div></div></div>`;
 }
@@ -2366,7 +2377,7 @@ function repDay(){
   h+=`<div class="sec"><h3>Временни шофьори</h3>${temps.length||active.length?`<div class="list">${active.map(c=>`<div class="li"><div class="l"><b>${esc(uname(c.session.userId))} · ${esc(c.reg)}</b><span>Активно от ${fd(c.session.date)} ${esc(c.session.time||'')} при ${fint(c.session.startKm)} км</span></div><div class="r"><span class="pill acc">Активно</span></div></div>`).join('')}${temps.map(e=>`<div class="li"><div class="l"><b style="font-weight:500">${esc(entryText(e))}</b><span>${esc(S.cars[e.carId]?.reg||'')}</span></div></div>`).join('')}</div>`:'<div class="empty">Няма временно управление.</div>'}</div>`;
   return h;
 }
-function periodEntries(ids,from,to){return entries().filter(e=>ids.has(e.carId)&&e.date>=from&&e.date<=to)}
+function periodEntries(ids,from,to){FFP={from,to};return entries().filter(e=>ids.has(e.carId)&&e.date>=from&&e.date<=to)}
 function repMonth(){
   const ids=repFilterCars(),ym=R.repMonth||today().slice(0,7);
   let E=periodEntries(ids,ym+'-01',monthEnd(ym));
@@ -2406,7 +2417,7 @@ function repDriver(){
   const d=R.repDriver,ids=scopeIds();
   const E=entries().filter(e=>ids.has(e.carId)&&e.date>=R.repFrom&&e.date<=R.repTo);
   const trips=E.filter(e=>e.t==='trip'&&e.driver===d),fuel=E.filter(e=>e.t==='fuel'&&e.driver===d);
-  const a=agg([...trips,...fuel]);
+  FFP=null;const a=agg([...trips,...fuel]);
   const cars=[...new Set(trips.map(e=>e.carId))],days=new Set(trips.map(e=>e.date)).size;
   const byOthers=trips.filter(e=>e.by!==d).length;
   const probs=Object.values(S.problems).filter(p=>p.by===d&&p.date>=R.repFrom&&p.date<=R.repTo&&!isDmg(p));
@@ -3381,7 +3392,7 @@ function vTyresAll(){
 function vFuelAll(){
   HEAD={title:'Гориво',back:'home'};const ids=scopeIds(),ym=today().slice(0,7);
   const l=entries().filter(e=>e.t==='fuel'&&ids.has(e.carId)).slice().reverse();
-  return `<div class="sec"><h3>${monthLabel(ym)}</h3>${kvBlock(agg(entries().filter(e=>ids.has(e.carId)&&e.date.startsWith(ym))))}</div>`+
+  return `<div class="sec"><h3>${monthLabel(ym)}</h3>${kvBlock((FFP={from:ym+'-01',to:monthEnd(ym)},agg(entries().filter(e=>ids.has(e.carId)&&e.date.startsWith(ym)))))}</div>`+
     `<div class="sec"><h3>Зареждания</h3>${l.length?`<div class="list">${l.slice(0,100).map(fuelLi).join('')}</div>`:'<div class="empty">Няма зареждания.</div>'}</div>`;
 }
 function vTripsAll(){
