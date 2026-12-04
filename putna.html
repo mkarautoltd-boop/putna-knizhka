@@ -1897,9 +1897,9 @@ const NOKM_HOUR=10;
 function noKmList(){if(!isWorkday()||new Date().getHours()<NOKM_HOUR)return [];return scopeCars().filter(c=>c.active!==false&&drvIds(c).length&&kmMissing(c))}
 function openNoKm(){const L=noKmList();openSheet(`Без километраж днес · ${L.length}`,L.length?`<p class="small muted">Шофьорите не са въвели началния километраж за ${fd(today())}.</p><div class="nokm-l">${L.map(c=>`<button class="nk-row" data-act="openCar" data-car="${c.id}"><b>${esc(regText(c.reg))}</b><span>${esc(carName(c))}</span><small>${esc(drvIds(c).map(uname).join(', '))}</small></button>`).join('')}</div>`:'<div class="empty">Всички са въвели километража.</div>',null)}
 /* зареждане до пълно за новия месец: от първия работен ден, докато колата не зареди този месец (до 15-о число) */
-const FILL_TO=15,MNG=['януари','февруари','март','април','май','юни','юли','август','септември','октомври','ноември','декември'];
+const FILL_TO=5,MNG=['януари','февруари','март','април','май','юни','юли','август','септември','октомври','ноември','декември'];
 function firstWd(ym){for(let d=1;d<8;d++){const ds=ym+'-0'+d,g=new Date(ds+'T12:00:00').getDay();if(g>0&&g<6)return ds}return ym+'-01'}
-function needFill(c){const td=today(),ym=td.slice(0,7);if(td<firstWd(ym)||+td.slice(8)>FILL_TO)return false;return !byCar(c.id).some(e=>e.t==='fuel'&&!e.del&&(e.date||'')>=ym+'-01')}
+function needFill(c){const td=today(),ym=td.slice(0,7);if(td<firstWd(ym)||+td.slice(8)>FILL_TO)return false;const from=ffWin(ym)[0];return !byCar(c.id).some(e=>e.t==='fuel'&&!e.del&&(e.date||'')>=from)}
 function fillList(){return scopeCars().filter(c=>c.active!==false&&drvIds(c).length&&needFill(c))}
 function fillMonths(){const m=new Date().getMonth();return [MNG[m],MNG[(m+11)%12]]}
 function fillCard(c){if(!needFill(c))return '';const [cur,prev]=fillMonths();
@@ -3667,7 +3667,7 @@ const oldBtn=c=>LOGFROM&&!OLDK.has('car:'+c.id)?`<button class="btn wide" data-a
 async function refresh(){if(!TOKEN)return;try{const d=await gs('getAll',TOKEN);if(CACHE&&!WQ.length&&JSON.stringify(d)===JSON.stringify(CACHE))return;applyServer(d)}catch(e){const m=mapErr(e);if(TOKEN)toast(m.message)}}
 setInterval(()=>{if(TOKEN&&document.visibilityState==='visible'&&$('#sheet').hidden)refresh()},45000);
 /* само обновяване: при всяка промяна вдигай APP_VER */
-const APP_VER='113';let _verAt=0;
+const APP_VER='114';let _verAt=0;
 async function checkUpdate(){
   if(location.protocol==='file:'||Date.now()-_verAt<60000)return;_verAt=Date.now();
   try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'ver.txt?'+Date.now(),{cache:'no-store'})).text();
