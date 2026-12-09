@@ -2502,9 +2502,9 @@ function openDayRoute(c,m){
   openSheet('Маршрут за днес',`<div class="calc"><div><span class="cemo">📍</span>Начален километраж днес: <span class="num">${fint(m.reading??m.endKm)} км</span> <small>(${esc([m.driver?uname(m.driver):'',m.time||''].filter(Boolean).join(', '))})</small></div></div>
     <p class="small muted">За днес вече има начален километраж. Напиши откъде докъде пътуваш – километрите ще се сметнат от утрешния начален километраж.</p>
     <div class="grid2">${fld('От',inp('from',m.from||'','text','placeholder="Варна"'))}${fld('До',inp('to',m.to||'','text','placeholder="Добрич"'))}</div>
-`,async f=>{
-    if(!f.from.trim()||!f.to.trim())fail('Напиши откъде и докъде пътуваш.');
-    await markEntry(c.id,m,{from:f.from.trim(),to:f.to.trim()});
+    ${fld('Маршрут',inp('route',m.route||'','text','placeholder="Варна – Шумен – Варна"'))}`,async f=>{
+    if(!(f.from.trim()&&f.to.trim())&&!f.route.trim())fail('Напиши откъде докъде пътуваш или маршрута.');
+    await markEntry(c.id,m,{from:f.from.trim(),to:f.to.trim(),route:f.route.trim()});
     toast('Маршрутът е добавен към днешния ден');
   },'Запиши маршрута');
 }
