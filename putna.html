@@ -2496,8 +2496,22 @@ function onCarChange(form,cb){const s=form.querySelector('#f_car');if(s&&s.tagNa
 
 /* отдел с няколко шофьора на ден: всеки въвежда километража при поемане */
 const multiDrv=c=>!!S.depts[c?.dept]?.multi;
+/* маршрут за деня към вече въведения начален километраж – без км; км идват от следващия начален километраж */
+const todayMorning=c=>entries().filter(x=>x.carId===c.id&&x.t==='trip'&&x.morning&&!x.virtual&&!x.del&&x.date===today()).pop();
+function openDayRoute(c,m){
+  openSheet('Маршрут за днес',`<div class="calc"><div><span class="cemo">📍</span>Начален километраж днес: <span class="num">${fint(m.reading??m.endKm)} км</span> <small>(${esc([m.driver?uname(m.driver):'',m.time||''].filter(Boolean).join(', '))})</small></div></div>
+    <p class="small muted">За днес вече има начален километраж. Ако пътуваш извън града, напиши откъде докъде. Километрите ще се сметнат от утрешния начален километраж.</p>
+    ${fld('Вид път',sel('road',Object.entries(ROADS),m.road&&m.road!=='mixed'?m.road:'highway'))}
+    <div class="grid2">${fld('От',inp('from',m.from||'','text','placeholder="Варна"'))}${fld('До',inp('to',m.to||'','text','placeholder="Добрич"'))}</div>
+    ${fld('Маршрут',inp('route',m.route||'','text','placeholder="Варна – Аксаково – Добрич"'))}${fld('Цел на пътуването',inp('purpose',m.purpose||'','text','placeholder="Доставка на стока"'))}${fld('Бележка',ta('note',m.note||''))}`,async f=>{
+    if(!f.from.trim()&&!f.to.trim()&&!f.route.trim())fail('Напиши откъде докъде пътуваш.');
+    await markEntry(c.id,m,{road:f.road,from:f.from.trim(),to:f.to.trim(),route:f.route.trim(),purpose:f.purpose.trim(),note:f.note.trim()});
+    toast('Маршрутът е добавен към днешния ден');
+  },'Запиши маршрута');
+}
 const openTrip=guard((carId,morning)=>{
   const cf=carField(carId),car=S.cars[cf.id],multi=morning&&multiDrv(car);
+  if(morning&&!multi){const tm=todayMorning(car);if(tm)return openDayRoute(car,tm)}
   const kmBox=`<div class="calc" id="kmCalc"></div><div class="note" id="kmWarn" hidden></div>`;
   const html=cf.html+
     (morning?`${fld(multi?'Километраж при поемане':'Начален километраж днес',`<div class="mk-row">${ninp('endKm',car.odo?String(car.odo):'','required placeholder="напр. 123 456"')}<button type="submit" class="btn go shine">✓ Потвърди</button></div>`,multi?'Километражът от таблото, когато вземаш колата. Километрите на предишния шофьор се смятат сами.':'Километражът сутрин, преди да тръгнеш. Изминатите км за предния ден се смятат сами.')}<input type="hidden" name="startKm" id="f_startKm" value="${car.odo||0}">`+kmBox:'')+
