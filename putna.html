@@ -859,10 +859,6 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 /* 8 кола при зареждане */
 .splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:radial-gradient(circle at 50% 38%,#24508F 0%,#0E2748 58%,#081733 100%);color:#fff;text-align:center}
 .splash[hidden]{display:none}
-.xhat{display:none}
-html.xmas .xhat{display:block;position:absolute;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56'%3E%3Cpath d='M8 44C12 22 26 6 44 8c8 1 12 8 14 16-5-4-10-5-13-3-6 4-8 14-9 23z' fill='%23D7262B'/%3E%3Cpath d='M44 8c8 1 12 8 14 16-5-4-10-5-13-3' fill='%23B01B21'/%3E%3Crect x='4' y='40' width='40' height='12' rx='6' fill='%23fff'/%3E%3Ccircle cx='57' cy='27' r='6.5' fill='%23fff'/%3E%3C/svg%3E") no-repeat center/contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
-.sp-ic{position:relative;display:inline-block}.login-mark .logo{position:relative;overflow:visible}.xhat.lg{width:48px;height:42px;left:-18px;top:-24px;transform:rotate(-22deg)}.sp-ic .xhat{width:76px;height:66px;left:-26px;top:-34px;transform:rotate(-22deg)}
-html.xmas .bell{overflow:visible}html.xmas .bell::before{content:"";position:absolute;width:30px;height:26px;left:-9px;top:-9px;transform:rotate(-24deg);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 56'%3E%3Cpath d='M8 44C12 22 26 6 44 8c8 1 12 8 14 16-5-4-10-5-13-3-6 4-8 14-9 23z' fill='%23D7262B'/%3E%3Cpath d='M44 8c8 1 12 8 14 16-5-4-10-5-13-3' fill='%23B01B21'/%3E%3Crect x='4' y='40' width='40' height='12' rx='6' fill='%23fff'/%3E%3Ccircle cx='57' cy='27' r='6.5' fill='%23fff'/%3E%3C/svg%3E") no-repeat center/contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));pointer-events:none;z-index:1}
 .splash img{width:120px;height:120px;border-radius:28px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 18px 50px -10px rgba(46,120,255,.7);animation:spPop .6s cubic-bezier(.2,.8,.2,1) both}
 .splash b{font-size:30px;font-weight:800;letter-spacing:.3px;margin-top:10px}
 .splash small{font-size:15px;color:#A9BEDF}
@@ -1303,13 +1299,13 @@ html.lux .session .isq .ic{stroke:#E6CF95!important}
 </head>
 <body>
 
-<div id="boot" class="splash"><span class="sp-ic"><img src="icon-180.png" alt=""><i class="xhat" aria-hidden="true"></i></span><b>Пътна книжка</b><small>Автопаркът в телефона</small><div class="rd" aria-hidden="true"><span>🚐</span><i></i></div><div class="err" id="bootErr" hidden></div></div>
+<div id="boot" class="splash"><img src="icon-180.png" alt=""><b>Пътна книжка</b><small>Автопаркът в телефона</small><div class="rd" aria-hidden="true"><span>🚐</span><i></i></div><div class="err" id="bootErr" hidden></div></div>
 
 <div id="loginView" class="login lx" hidden>
   <div class="lx-hero" aria-hidden="true"><img src="car-bg.jpg" alt=""><div class="lx-shade"></div></div>
   <form class="login-card" id="loginForm">
     <div class="login-mark">
-      <div class="logo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M4 17v-4l2-5.2A1.5 1.5 0 0 1 7.4 7h9.2a1.5 1.5 0 0 1 1.4.8L20 13v4"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M4 13h16"/></svg><i class="xhat lg" aria-hidden="true"></i></div>
+      <div class="logo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M4 17v-4l2-5.2A1.5 1.5 0 0 1 7.4 7h9.2a1.5 1.5 0 0 1 1.4.8L20 13v4"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M4 13h16"/></svg></div>
       <div><h1>Пътна книжка</h1><p>Електронна пътна книжка и автопарк</p></div>
     </div>
     <div class="panel">
@@ -1356,7 +1352,6 @@ html.lux .session .isq .ic{stroke:#E6CF95!important}
 /* при отваряне първо проверява за нова версия (до 1.5 с) – иначе за миг излиза старата */
 var VER_OK=location.protocol==='file:';
 try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js')}catch(e){}
-try{{const d=new Date(),m=d.getMonth(),n=d.getDate();if((m===11&&n>=1)||(m===0&&n<=6))document.documentElement.classList.add('xmas')}}catch(e){}
 try{if(localStorage.getItem('pk_navy')==='1')document.documentElement.classList.add('lux','navy');else if(localStorage.getItem('pk_lux')!=='0')document.documentElement.classList.add('lux')}catch(e){}
 window.addEventListener('error',e=>{const b=document.getElementById('bootErr');if(b&&!document.getElementById('boot').hidden){b.textContent='Грешка: '+(e.message||e);b.hidden=false}});
 const PREFILL=new URLSearchParams(location.search).get('u')||'';
