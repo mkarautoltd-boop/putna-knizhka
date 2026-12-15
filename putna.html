@@ -930,6 +930,7 @@ html.lux .fillc small{color:#E9B66A}
 html.lux .pushc{background:linear-gradient(160deg,rgba(198,166,107,.18),rgba(198,166,107,.05))!important;box-shadow:inset 0 0 0 1px rgba(198,166,107,.45)!important;color:var(--ink)}
 .pushhow{margin:0 0 10px;padding-left:22px;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.4}
 .msg-p{color:var(--accent);font-weight:700}html.lux .msg-p{color:#E2C68C}
+.svl{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer;font:inherit;color:inherit}.svl .svl-r{color:var(--crit)!important;font-weight:700}
 .nokm-l{display:flex;flex-direction:column;gap:8px}
 .nk-top{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:12px;padding:12px 14px;border:2px solid #FFD8A8;border-radius:16px;background:linear-gradient(90deg,#FFF3E0,#fff 80%);font:inherit;color:inherit;text-align:left;cursor:pointer}
 .nk-top span{font-size:22px}.nk-top b{flex:1;color:#B45F00;font-size:15.5px}.nk-top i{font-style:normal;font-size:22px;color:#B45F00}
@@ -3411,12 +3412,17 @@ function vProblemsAll(){
   return `<div class="chips"><button class="chip" data-act="pf" data-k="open" aria-pressed="${f==='open'}">Отворени</button><button class="chip" data-act="pf" data-k="all" aria-pressed="${f==='all'}">Всички</button></div>`+
     (l.length?`<div class="list">${l.map(problemLi).join('')}</div>`:'<div class="empty">Няма сигнали за проблеми.</div>');
 }
-function svcPill(st){if(!st)return {html:'<span class="pill">—</span>',csv:''};const t=st.remKm!=null?fint(st.remKm)+' км':fd(st.nextDate);return {html:`<span class="pill ${st.lvl}">${t}</span>${st.nextDate&&st.remKm!=null?`<br><span class="small muted">${fd(st.nextDate)}</span>`:''}`,csv:t}}
+const svcLate=st=>!st?'':st.remKm!=null&&st.remKm<0?'просрочено с '+fint(-st.remKm)+' км':st.days!=null&&st.days<0?'просрочено с '+(-st.days)+' дни':'';
+function svcPill(st){if(!st)return {html:'<span class="pill">—</span>',csv:''};const t=svcLate(st)||(st.remKm!=null?fint(st.remKm)+' км':fd(st.nextDate));return {html:`<span class="pill ${st.lvl}">${t}</span>${st.nextDate&&st.remKm!=null?`<br><span class="small muted">${fd(st.nextDate)}</span>`:''}`,csv:t}}
 function vServiceAll(){
   HEAD={title:'Сервиз',back:'home'};const cars=scopeCars();if(!cars.length)return '<div class="empty">Няма автомобили.</div>';
+  const late=[];for(const c of cars)for(const [k,l] of SVC){const st=svcStatus(svcOf(c,k),c.odo);if(st&&st.lvl==='crit')late.push({c,l,st})}
+  late.sort((a,b)=>((a.st.remKm??0)-(b.st.remKm??0))||((a.st.days??0)-(b.st.days??0)));
+  const lateHtml=late.length?`<div class="sec"><h3>⚠️ Просрочени обслужвания · ${late.length}</h3><div class="list">${late.map(x=>`<button class="li svl" data-act="openCarSvc" data-car="${x.c.id}"><div class="l"><b>${esc(regText(x.c.reg))} · ${esc(x.l)}</b><span class="svl-r">${svcLate(x.st)}</span><span>${esc(carName(x.c))}${x.st.nextDate?' · трябваше до '+fd(x.st.nextDate):''}${x.st.nextKm!=null?' · при '+fint(x.st.nextKm)+' км':''}</span></div><span class="muted">›</span></button>`).join('')}</div></div>`:'';
+  cars.sort((a,b)=>late.filter(x=>x.c===b).length-late.filter(x=>x.c===a).length);
   const rows=cars.map(c=>[carCell(c),{html:fint(c.odo),csv:c.odo},...SVC.map(([k])=>svcPill(svcStatus(svcOf(c,k),c.odo))),{html:canManage(c)?`<button class="btn sm" data-act="svcIntervals" data-car="${c.id}">Интервали</button> <button class="btn sm" data-act="service" data-car="${c.id}">+ Сервиз</button>`:'',csv:''}]);
   const recs=entries().filter(e=>(e.t==='service'||e.t==='expense')&&scopeIds().has(e.carId)).slice().reverse().slice(0,30);
-  return (`<p class="small muted">Остават км до следващото обслужване (или дата). Следващото е което настъпи първо.</p>`+tableHtml(['Автомобил','Пробег',...SVC.map(x=>x[1]),''],rows,null,[1],[])+
+  return (lateHtml+`<p class="small muted">Остават км до следващото обслужване (или дата). Следващото е което настъпи първо.</p>`+tableHtml(['Автомобил','Пробег',...SVC.map(x=>x[1]),''],rows,null,[1],[])+
     `<div class="sec"><h3>Последни сервизи и разходи</h3>${recs.length?`<div class="list">${recs.map(e=>`<div class="li"><div class="l"><b>${e.t==='service'?esc(e.what||'Сервиз'):esc(e.cat||'Разход')}</b><span>${fd(e.date)} · ${esc(regText(S.cars[e.carId]?.reg))}${e.km?' · '+fint(e.km)+' км':''}</span></div><div class="r"><b class="num">${eur(e.t==='service'?e.cost:e.sum)}</b></div></div>`).join('')}</div>`:'<div class="empty">Няма записи.</div>'}</div>`)+shopsBlock();
 }
 function vTyresAll(){
@@ -3576,6 +3582,7 @@ async function printPdf(){
 const ACT={
   tab:d=>{R.tab=d.k;if(d.k==='cal'){R.calD=R.calM=null;try{localStorage.setItem('pk_cal_seen',today())}catch(e){}}if(d.k==='cars')R.carBack='cars';toTop();render()},
   myBook:d=>{R.carBack=R.tab;R.tab='car';R.carId=d.car;R.carSec='book';toTop();render()},
+  openCarSvc:d=>{R.carBack=R.tab;R.tab='car';R.carId=d.car;R.listCar=d.car;R.carSec='service';toTop();render()},
   openCar:d=>{R.carBack=R.tab==='car'?R.carBack:R.tab;R.tab='car';R.carId=d.car;R.listCar=d.car;R.carSec='overview';toTop();render()},
   carSec:d=>{R.carSec=d.k;render()},
   carFilter:d=>{R.carFilter=d.k;R.showInactive=false;render()},toggleInactive:()=>{R.showInactive=!R.showInactive;R.carFilter='';R.listCar=null;render()},
